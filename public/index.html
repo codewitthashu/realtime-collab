@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Realtime Collab</title>
+  <style>
+    body { font-family: Arial; max-width: 800px; margin: 50px auto; }
+    textarea { width: 100%; height: 300px; font-size: 16px; padding: 10px; }
+    #status { margin-top: 10px; color: gray; }
+  </style>
+</head>
+<body>
+  <h2>Realtime Code Reviewer</h2>
+  <textarea id="editor" placeholder="Start typing..."></textarea>
+  <div id="status">Users online: 1</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const editor = document.getElementById("editor");
+    const status = document.getElementById("status");
+    let typing = false;
+
+    socket.on("document-update", (content) => {
+      if (!typing) { editor.value = content; }
+    });
+
+    editor.addEventListener("input", () => {
+      typing = true;
+      socket.emit("text-change", editor.value);
+      setTimeout(() => { typing = false; }, 100);
+    });
+
+    socket.on("user-count", (count) => {
+      status.textContent = `Users online: ${count}`;
+    });
+  </script>
+</body>
+</html>
