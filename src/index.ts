@@ -14,22 +14,32 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
-let documentContent = "";
+const rooms: Record<string, string> = {};
 
 io.on("connection", (socket) => {
   console.log(`User connected: ${socket.id}`);
-  socket.emit("document-update", documentContent);
 
-  socket.on("text-change", (newText: string) => {
-    documentContent = newText;
-    socket.broadcast.emit("document-update", newText);
+  socket.on("join-room", (roomName: string) => {
+    socket.join(roomName);
+    console.log(`${socket.id} joined room ${roomName}`);
+    const content = rooms[roomName] || "";
+    socket.emit("document-update", content);
+    socket.to(roomName).emit("user-joined", socket.id);
+    io.to(roomName).emit("user-count", io.sockets.adapter.rooms.get(roomName)?.size || 0);
   });
 
-  io.emit("user-count", io.engine.clientsCount);
+  socket.on("text-change", ({ roomName, text }: { roomName: string; text: string }) => {
+    rooms[roomName] = text;
+    socket.to(roomName).emit("document-update", text);
+  });
 
   socket.on("disconnect", () => {
     console.log(`User disconnected: ${socket.id}`);
-    io.emit("user-count", io.engine.clientsCount);
+    socket.rooms.forEach((room) => {
+      if (room !== socket.id) {
+        io.to(room).emit("user-count", io.sockets.adapter.rooms.get(room)?.size || 0);
+      }
+    });
   });
 });
 

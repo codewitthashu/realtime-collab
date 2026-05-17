@@ -6,32 +6,64 @@
     body { font-family: Arial; max-width: 800px; margin: 50px auto; }
     textarea { width: 100%; height: 300px; font-size: 16px; padding: 10px; }
     #status { margin-top: 10px; color: gray; }
+    #roomInput { padding: 8px; font-size: 16px; margin-right: 8px; }
+    button { padding: 8px 16px; font-size: 16px; }
+    #editorContainer { display: none; }
   </style>
 </head>
 <body>
   <h2>Realtime Code Reviewer</h2>
-  <textarea id="editor" placeholder="Start typing..."></textarea>
-  <div id="status">Users online: 1</div>
+  <div id="joinSection">
+    <input id="roomInput" type="text" placeholder="Enter room name" />
+    <button onclick="joinRoom()">Join Room</button>
+  </div>
+  <div id="editorContainer">
+    <textarea id="editor" placeholder="Start typing..."></textarea>
+    <div id="status">Users online: 1</div>
+    <button onclick="leaveRoom()">Leave Room</button>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const editor = document.getElementById("editor");
-    const status = document.getElementById("status");
+    let currentRoom = "";
     let typing = false;
 
+    function joinRoom() {
+      const room = document.getElementById("roomInput").value.trim();
+      if (!room) return;
+      currentRoom = room;
+      socket.emit("join-room", room);
+      document.getElementById("joinSection").style.display = "none";
+      document.getElementById("editorContainer").style.display = "block";
+    }
+
+    function leaveRoom() {
+      socket.emit("leave-room", currentRoom);
+      document.getElementById("joinSection").style.display = "block";
+      document.getElementById("editorContainer").style.display = "none";
+      currentRoom = "";
+      document.getElementById("editor").value = "";
+    }
+
     socket.on("document-update", (content) => {
-      if (!typing) { editor.value = content; }
+      if (!typing) {
+        document.getElementById("editor").value = content;
+      }
     });
 
-    editor.addEventListener("input", () => {
+    document.getElementById("editor").addEventListener("input", () => {
       typing = true;
-      socket.emit("text-change", editor.value);
+      socket.emit("text-change", { roomName: currentRoom, text: document.getElementById("editor").value });
       setTimeout(() => { typing = false; }, 100);
     });
 
     socket.on("user-count", (count) => {
-      status.textContent = `Users online: ${count}`;
+      document.getElementById("status").textContent = `Users online: ${count}`;
+    });
+
+    socket.on("user-joined", (userId) => {
+      console.log(`User ${userId} joined the room`);
     });
   </script>
 </body>
